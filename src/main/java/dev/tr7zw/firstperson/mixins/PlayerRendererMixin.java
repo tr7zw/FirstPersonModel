@@ -61,7 +61,7 @@ public abstract class PlayerRendererMixin extends LivingEntityRenderer implement
         if (FirstPersonModelCore.instance.getLogicHandler().hideArmsAndItems(avatar)) {
             access.setHideArms(true);
         } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()) {
-            access.setArmOffset(Mth.clamp(-EntityUtil.getXRot(avatar) / 20 + 2, -0.0f, 0.7f));
+            access.setArmOffset(Math.clamp(-EntityUtil.getXRot(avatar) / 20 + 2, -0.0f, 0.7f));
             if (!FirstPersonModelCore.instance.getLogicHandler().lookingDown(avatar)) {// TODO DYNAMIC HAND
                 if (!avatar.getOffhandItem().isEmpty() || avatar.getMainHandItem().getItem().equals(Items.FILLED_MAP)) {
                     access.setHideLeftArm(true);
