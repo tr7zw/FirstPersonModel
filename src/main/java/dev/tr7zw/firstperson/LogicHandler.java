@@ -152,7 +152,6 @@ public class LogicHandler {
         }
     }
 
-    
     private static double getEntityScale(LivingEntity player) {
         // this just returns 1 if scaling is not supported
         double entityScale = 1;
@@ -164,7 +163,6 @@ public class LogicHandler {
 
         return entityScale;
     }
-
 
     private static float calculateBodyRot(float entityBodyRot, float riderHeadRot) {
         // Wrap the head rotation to the range [-180, 180]

@@ -44,11 +44,17 @@ public abstract class HeldItemRendererMixin {
     //? }
 
     @Shadow
-    //? if >= 26.3 {
+    //? if >= 26.4 {
 
+    protected abstract void submitPlayerArm(final PoseStack poseStack, final SubmitNodeCollector submitNodeCollector,
+            final int lightCoords, final float inverseArmHeight, final float attackValue, final InteractionHand hand,
+            final HumanoidArm arm, final net.minecraft.client.renderer.state.level.PlayerRenderState playerState);
+    //? } else if >= 26.3 {
+    /*
     protected abstract void renderPlayerArm(final PoseStack poseStack, final SubmitNodeCollector submitNodeCollector,
             final int lightCoords, final float inverseArmHeight, final float attackValue, final HumanoidArm arm,
             final net.minecraft.client.renderer.state.level.PlayerRenderState playerState);
+     */
     //? } else if >= 1.21.9 {
     /*
     protected abstract void renderPlayerArm(PoseStack arg, SubmitNodeCollector arg2, int i, float g, float h,
@@ -103,7 +109,12 @@ public abstract class HeldItemRendererMixin {
         HumanoidArm arm = bl ? player.getMainArm() : player.getMainArm().getOpposite();
         matrices.pushPose();
         if (item.isEmpty() && !bl && !player.isInvisible()) {
-            renderPlayerArm(matrices, submitNodeCollector, lightCoords, inverseArmHeight, attack, arm, playerState);
+            //? if >= 26.4 {
+            submitPlayerArm(matrices, submitNodeCollector, lightCoords, inverseArmHeight, attack, hand, arm,
+                    playerState);
+            //? } else {
+            //renderPlayerArm(matrices, submitNodeCollector, lightCoords, inverseArmHeight, attack, arm, playerState);
+            //? }
         }
         matrices.popPose();
     }
