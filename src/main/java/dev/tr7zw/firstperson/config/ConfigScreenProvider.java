@@ -76,9 +76,9 @@ public class ConfigScreenProvider {
                     s -> FirstPersonModelCore.instance.getConfig().autoVanillaHands.contains(getStringItem(s)),
                     (b, s) -> {
                         if (b) {
-                            FirstPersonModelCore.instance.getConfig().autoToggleModItems.add(getStringItem(s));
+                            FirstPersonModelCore.instance.getConfig().autoVanillaHands.add(getStringItem(s));
                         } else {
-                            FirstPersonModelCore.instance.getConfig().autoToggleModItems.remove(getStringItem(s));
+                            FirstPersonModelCore.instance.getConfig().autoVanillaHands.remove(getStringItem(s));
                         }
                         FirstPersonModelCore.instance.getLogicHandler().reloadAutoVanillaHandsSettings();
                         save();
