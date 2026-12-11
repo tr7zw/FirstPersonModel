@@ -205,7 +205,6 @@ public abstract class LivingEntityRendererMixin {
             }
             revert.clear();
         }
-        FirstPersonModelCore.instance.setRenderingPlayer(false);
     }
     *///? }
 
