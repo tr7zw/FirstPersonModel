@@ -1,5 +1,7 @@
 package dev.tr7zw.firstperson.mixins;
 
+//? if >= 1.21.9 {
+
 import net.minecraft.client.*;
 import net.minecraft.client.model.*;
 import net.minecraft.client.renderer.entity.*;
@@ -21,7 +23,40 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
         super(context);
     }
 
-    /*//#if MC >= 12103
+}
+//? } else {
+/*import dev.tr7zw.firstperson.FirstPersonModelCore;
+import dev.tr7zw.firstperson.versionless.mixinbase.ModelPartBase;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+//? if >= 1.21.3
+import net.minecraft.world.item.equipment.Equippable;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+
+// lower prio to run before fabric api
+@SuppressWarnings("rawtypes")
+@Mixin(value = HumanoidArmorLayer.class, priority = 100)
+public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extends HumanoidModel, A extends HumanoidModel>
+        extends RenderLayer {
+
+    private static Minecraft fpmMcInstance = Minecraft.getInstance();
+    private static boolean hideLeftArm = false;
+    private static boolean hideRightArm = false;
+
+    protected ArmorFeatureRendererMixin(RenderLayerParent context) {
+        super(context);
+    }
+
+    //? if >= 1.21.3 {
+
     @Inject(method = "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;shouldRender(Lnet/minecraft/world/item/equipment/Equippable;Lnet/minecraft/world/entity/EquipmentSlot;)Z", at = @At("HEAD"), cancellable = true)
     private static void shouldRender(Equippable equippable, EquipmentSlot equipmentSlot,
             CallbackInfoReturnable<Boolean> ci) {
@@ -39,7 +74,7 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
                     hideLeftArm = true;
                     hideRightArm = true;
                 } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()) {// TODO DYNAMIC HAND
-    
+
                     if (!Minecraft.getInstance().player.getOffhandItem().isEmpty())
                         hideLeftArm = true;
                     if (!Minecraft.getInstance().player.getMainHandItem().isEmpty())
@@ -48,7 +83,7 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
             }
         }
     }
-    
+
     @Inject(method = "setPartVisibility", at = @At("TAIL"))
     protected void setPartVisibility(A model, EquipmentSlot slot, CallbackInfo ci) {
         if (hideLeftArm) {
@@ -62,41 +97,48 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
             ((ModelPartBase) (Object) model.rightArm).showAgain();
         }
     }
-    
+
     //? } else {
-    
-    // @Inject(method = "renderArmorPiece", at = @At("HEAD"), cancellable = true)
-    //? }
-    private void renderArmor(PoseStack matrices, MultiBufferSource vertexConsumers, T livingEntity,
-            EquipmentSlot equipmentSlot, int i, A bipedEntityModel, CallbackInfo info) {
-        if (livingEntity != fpmMcInstance.cameraEntity) {
+    /^
+    @Inject(method = "setPartVisibility", at = @At("HEAD"))
+    protected void resetPartVisibility(A model, EquipmentSlot slot, CallbackInfo ci) {
+        ((ModelPartBase) (Object) model.head).showAgain();
+        ((ModelPartBase) (Object) model.hat).showAgain();
+        ((ModelPartBase) (Object) model.body).showAgain();
+        ((ModelPartBase) (Object) model.leftArm).showAgain();
+        ((ModelPartBase) (Object) model.rightArm).showAgain();
+        ((ModelPartBase) (Object) model.leftLeg).showAgain();
+        ((ModelPartBase) (Object) model.rightLeg).showAgain();
+    }
+
+    @Inject(method = "setPartVisibility", at = @At("TAIL"))
+    protected void setPartVisibility(A model, EquipmentSlot slot, CallbackInfo ci) {
+        if (!FirstPersonModelCore.instance.isRenderingPlayer()) {
             return;
         }
-        if (equipmentSlot == EquipmentSlot.HEAD && FirstPersonModelCore.instance.isRenderingPlayer()) {
-            info.cancel();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
         }
-        if (equipmentSlot == EquipmentSlot.CHEST && FirstPersonModelCore.instance.isRenderingPlayer()
-                && livingEntity instanceof LocalPlayer player
-                && FirstPersonModelCore.instance.getLogicHandler().isSwimming(player)) {
-            info.cancel();
-        }
-        if (equipmentSlot == EquipmentSlot.CHEST && FirstPersonModelCore.instance.isRenderingPlayer()) {
-            if (FirstPersonModelCore.instance.getLogicHandler().hideArmsAndItems()) {
-                ((ModelPartBase) (Object) bipedEntityModel.leftArm).setHidden();
-                ((ModelPartBase) (Object) bipedEntityModel.rightArm).setHidden();
+        if (slot == EquipmentSlot.HEAD) {
+            ((ModelPartBase) (Object) model.head).setHidden();
+            ((ModelPartBase) (Object) model.hat).setHidden();
+        } else if (slot == EquipmentSlot.CHEST) {
+            if (FirstPersonModelCore.instance.getLogicHandler().isSwimming(player)) {
+                ((ModelPartBase) (Object) model.body).setHidden();
+                ((ModelPartBase) (Object) model.leftArm).setHidden();
+                ((ModelPartBase) (Object) model.rightArm).setHidden();
+            } else if (FirstPersonModelCore.instance.getLogicHandler().hideArmsAndItems()) {
+                ((ModelPartBase) (Object) model.leftArm).setHidden();
+                ((ModelPartBase) (Object) model.rightArm).setHidden();
             } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()) {// TODO DYNAMIC HAND
-                if (!livingEntity.getOffhandItem().isEmpty())
-                    ((ModelPartBase) (Object) bipedEntityModel.leftArm).setHidden();
-                if (!livingEntity.getMainHandItem().isEmpty())
-                    ((ModelPartBase) (Object) bipedEntityModel.rightArm).setHidden();
-            } else {
-                ((ModelPartBase) (Object) bipedEntityModel.leftArm).showAgain();
-                ((ModelPartBase) (Object) bipedEntityModel.rightArm).showAgain();
+                if (!player.getOffhandItem().isEmpty())
+                    ((ModelPartBase) (Object) model.leftArm).setHidden();
+                if (!player.getMainHandItem().isEmpty())
+                    ((ModelPartBase) (Object) model.rightArm).setHidden();
             }
-        } else {
-            ((ModelPartBase) (Object) bipedEntityModel.leftArm).showAgain();
-            ((ModelPartBase) (Object) bipedEntityModel.rightArm).showAgain();
         }
-    }*/
-
+    }
+    ^///? }
 }
+*///? }
