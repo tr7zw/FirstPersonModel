@@ -90,6 +90,9 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
 
     @Inject(method = "setPartVisibility", at = @At("TAIL"))
     protected void setPartVisibility(A model, EquipmentSlot slot, CallbackInfo ci) {
+        if (slot != EquipmentSlot.CHEST) {
+            return;
+        }
         if (hideLeftArm) {
             ((ModelPartBase) (Object) model.leftArm).setHidden();
         } else {
