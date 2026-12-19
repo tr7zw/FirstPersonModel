@@ -35,6 +35,7 @@ import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Items;
 //? if >= 1.21.3
 import net.minecraft.world.item.equipment.Equippable;
 import org.spongepowered.asm.mixin.*;
@@ -73,11 +74,14 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
                 if (FirstPersonModelCore.instance.getLogicHandler().hideArmsAndItems()) {
                     hideLeftArm = true;
                     hideRightArm = true;
-                } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()) {// TODO DYNAMIC HAND
+                } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()
+                        && !FirstPersonModelCore.instance.getLogicHandler().lookingDown()) {// TODO DYNAMIC HAND
+                    LocalPlayer player = Minecraft.getInstance().player;
 
-                    if (!Minecraft.getInstance().player.getOffhandItem().isEmpty())
+                    if (!player.getOffhandItem().isEmpty()
+                            || player.getMainHandItem().getItem() == Items.FILLED_MAP)
                         hideLeftArm = true;
-                    if (!Minecraft.getInstance().player.getMainHandItem().isEmpty())
+                    if (!player.getMainHandItem().isEmpty())
                         hideRightArm = true;
                 }
             }
@@ -131,8 +135,10 @@ public abstract class ArmorFeatureRendererMixin<T extends LivingEntity, M extend
             } else if (FirstPersonModelCore.instance.getLogicHandler().hideArmsAndItems()) {
                 ((ModelPartBase) (Object) model.leftArm).setHidden();
                 ((ModelPartBase) (Object) model.rightArm).setHidden();
-            } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()) {// TODO DYNAMIC HAND
-                if (!player.getOffhandItem().isEmpty())
+            } else if (FirstPersonModelCore.instance.getLogicHandler().dynamicHandsEnabled()
+                    && !FirstPersonModelCore.instance.getLogicHandler().lookingDown()) {// TODO DYNAMIC HAND
+                if (!player.getOffhandItem().isEmpty()
+                        || player.getMainHandItem().getItem() == Items.FILLED_MAP)
                     ((ModelPartBase) (Object) model.leftArm).setHidden();
                 if (!player.getMainHandItem().isEmpty())
                     ((ModelPartBase) (Object) model.rightArm).setHidden();
