@@ -17,7 +17,7 @@ jobs:
         id: ndk
         uses: nttld/setup-ndk@v1
         with:
-          ndk-version: 28.2.13676358
+          ndk-version: r28c
           local-cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build zip
       - name: Build libFPMBedrock.so
