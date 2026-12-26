@@ -18,7 +18,7 @@ jobs:
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r28c
-          local-cache: true
+          local-cache: false
       - run: sudo apt-get update && sudo apt-get install -y ninja-build zip
       - name: Build libFPMBedrock.so
         shell: bash
@@ -35,7 +35,7 @@ jobs:
           if [ $rc -ne 0 ]; then
             # Public annotations show on the run page: surface the first real errors.
             for f in cfg.log build.log; do
-              [ -f "$f" ] && grep -E "error|Error|undefined reference|No such file" "$f" | head -15 | while IFS= read -r line; do
+              [ -f "$f" ] && grep -E -A4 "error|Error|undefined reference|No such file|Compiler|not able" "$f" | head -24 | while IFS= read -r line; do
                 echo "::error title=$f::${line//$'\n'/ }"
               done
             done
