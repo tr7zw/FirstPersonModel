@@ -5,8 +5,6 @@ on:
       - "bedrock/FPMBedrock/**"
       - ".github/workflows/bedrock-build.yml"
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,8 +13,6 @@ jobs:
         working-directory: bedrock/FPMBedrock
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
       - name: Install Android NDK
         id: ndk
         uses: nttld/setup-ndk@v1
@@ -24,34 +20,13 @@ jobs:
           ndk-version: r27c
           local-cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - name: Configure and build
-        shell: bash
-        run: |
-          set -o pipefail
+      - run: |
           echo "NDK: ${{ steps.ndk.outputs.ndk-path }}"
-          cmake --version
           cmake -S . -B build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release 2>&1 | tee /tmp/cfg.log
-          cmake --build build --target FPMBedrock 2>&1 | tee /tmp/build.log
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target FPMBedrock
           mkdir out && cp build/libFPMBedrock.so manifest.json LICENSE out/
-      - name: Commit diagnostics on failure
-        if: failure()
-        shell: bash
-        run: |
-          mkdir -p ci-logs
-          {
-            echo "cmake: $(cmake --version 2>&1 | head -1)"
-            echo "--- configure ---"; cat /tmp/cfg.log 2>/dev/null || true
-            echo "--- build ---"; cat /tmp/build.log 2>/dev/null || true
-            echo "--- CMakeError.log ---"; cat bedrock/FPMBedrock/build/CMakeFiles/CMakeError.log 2>/dev/null || true
-            echo "--- CMakeOutput.log ---"; tail -150 bedrock/FPMBedrock/build/CMakeFiles/CMakeOutput.log 2>/dev/null || true
-          } > ci-logs/bedrock-build.log 2>&1 || true
-          git config user.name ci-bot
-          git config user.email ci-bot@users.noreply.github.com
-          git add ci-logs/bedrock-build.log
-          git commit -m "ci: build log (temporary)" || true
-          git push origin HEAD:${GITHUB_REF_NAME} || true
       - uses: actions/upload-artifact@v4
         with: { name: FPMBedrock, path: bedrock/FPMBedrock/out }
