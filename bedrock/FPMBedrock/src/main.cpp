@@ -220,11 +220,13 @@ public:
                 disable();
                 return fail(h.name);
             }
-        registerMenu(); // a menu failure must not stop the mod itself
+        // Mod Menu is OFF: registering from enable() crashed the launcher (xCrash tombstone,
+        // pl::modmenu::registerModule -> invalid call). Settings still load from fpm.cfg.
+        if (kEnableModMenu) registerMenu();
         return true;
     }
     bool disable() {
-        pl::modmenu::unregisterModule(kModule);
+        if (kEnableModMenu) pl::modmenu::unregisterModule(kModule);
         for (auto& h : gHooks)
             if (h.target && *h.original) {
                 pl::memory::unhook(h.target, h.detour);
@@ -234,6 +236,7 @@ public:
     }
     bool unload() { return disable(); }
 private:
+    static constexpr bool kEnableModMenu = false; // see enable()
     static constexpr const char* kModule = "fpmbedrock.main";
     pl::mod::NativeMod& mSelf = *pl::mod::NativeMod::current();
 
