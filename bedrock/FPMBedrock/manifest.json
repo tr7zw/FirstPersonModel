@@ -2,7 +2,10 @@
   "type": "preload-native",
   "name": "FPMBedrock",
   "author": "you",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "entry": "libFPMBedrock.so",
-  "minecraft_versions": ["1.26.4*"]
+  "minecraft_versions": [
+    "1.26.6*",
+    "26.6*"
+  ]
 }

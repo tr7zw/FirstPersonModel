@@ -1,5 +1,5 @@
-# FPMBedrock (phase 1, not yet tested on a device)
-Client-only native mod. Target: MC Bedrock 1.26.45.1 arm64, LeviLauncher.
+# FPMBedrock (phase 1 for 26.62, not yet tested on a device)
+Client-only native mod. Target: MC Bedrock 26.62 arm64, LeviLauncher.
 
 ## Build (no PC toolchain needed)
 1. Create a PRIVATE GitHub repo and upload the contents of this folder (including `.github`).

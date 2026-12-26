@@ -51,3 +51,17 @@ Compared with `src/` and `FPVersionless/` in this repo:
 1. Re-verify the signatures against the 1.26.62.1 `libminecraftpe.so`, then update `manifest.json` and the README version.
 2. Test on device with the Levi 1.7.3 log (`adb logcat | grep FPM`). Look for `failed:` lines first.
 3. Add scoping, sleeping, and riptide checks; then the config and vanilla-hands modes.
+
+## 6. 26.62 update (unverified)
+
+The 26.62 drop changed the hook signatures and offsets, which were re-located by hand, not against a 26.62 binary:
+- `perspective` signature: two bytes changed (`B9 42 F9` to `B5 42 F9`, `E1 41 F9` to `E5 41 F9`).
+- `renderPlayerModel`, `firstPersonObjects`: one byte each changed.
+- `crosshair`, `getBoneOrientations`: longer tails appended to the signatures.
+- Vtable index for the local player: `0x100` to `0xF8`.
+- Hand-visibility screen offset: `0x170` to `0x1A0`.
+- A `diag()` log line was added to check these at runtime (logs `FPM diag ...`).
+
+Compile fixes kept from the previous version: `Logger` is a reference (`.`, not `->`), and the CMake layout is preloader 0.2.2's root project. The 26.62 drop had reverted both.
+
+Still need a device check: `failed: <name>` lines in the Levi log, or `diag` lines confirming the actor and perspective values.
