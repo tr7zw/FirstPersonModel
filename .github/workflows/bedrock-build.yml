@@ -21,13 +21,27 @@ jobs:
           local-cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build zip
       - name: Build libFPMBedrock.so
+        shell: bash
         run: |
           echo "NDK: ${{ steps.ndk.outputs.ndk-path }}"
+          rc=0
           cmake -S . -B build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target FPMBedrock
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release > cfg.log 2>&1 || rc=$?
+          if [ $rc -eq 0 ]; then
+            cmake --build build --target FPMBedrock > build.log 2>&1 || rc=$?
+          fi
+          if [ $rc -ne 0 ]; then
+            # Public annotations show on the run page: surface the first real errors.
+            for f in cfg.log build.log; do
+              [ -f "$f" ] && grep -E "error|Error|undefined reference|No such file" "$f" | head -15 | while IFS= read -r line; do
+                echo "::error title=$f::${line//$'\n'/ }"
+              done
+            done
+            exit $rc
+          fi
+
       - name: Package .levipack (ZIP with <mod_id>/ folder)
         run: |
           mkdir -p pkg/FPMBedrock
