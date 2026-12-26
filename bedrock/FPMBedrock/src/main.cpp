@@ -13,13 +13,13 @@
 #include "pl/Gloss.h"
 #include "pl/Logger.hpp"
 #include "pl/Mod.hpp"
-#include "pl/ModMenu.hpp"
 #include "pl/memory/Hook.hpp"
 #include "pl/memory/Signature.hpp"
 
 #include "../third_party/HeadHide/include/headhide/BoneHide.hpp"
 #include "../third_party/HeadHide/include/headhide/Identity.hpp"
 #include "Logic.hpp"
+#include "ModMenuLink.hpp"
 #include "Settings.hpp"
 
 namespace {
@@ -128,25 +128,9 @@ int hPerspective(const void* api) {
     gPerspective = v;
     return v;
 }
-// Mod Menu: registered LATE (not in enable(), which crashed the launcher). Once, after
-// ~900 player-model renders while a local player exists, so the menu host is up.
-constexpr bool kEnableModMenu = true;
-bool registerModMenuOnce();
-bool gMenuRegistered = false;
-std::atomic<bool> gMenuDone{false};
-std::atomic<unsigned> gMenuFrames{0};
-void maybeRegisterMenu(void* client) {
-    if (!kEnableModMenu || gMenuDone.load()) return;
-    if (gMenuFrames.fetch_add(1) < 900) return;
-    if (!localPlayer(client)) return;
-    gMenuDone = true;
-    gMenuRegistered = registerModMenuOnce();
-}
-
 bool hRenderModel(void* client) {
     gClient = client;
     bool v = oRenderModel(client);
-    maybeRegisterMenu(client);
     updateMode(client);
     if (!active(client)) return v;
     return tCrosshairDepth == 0; // false inside crosshair pass, so it still draws
@@ -208,10 +192,72 @@ bool resolve(T& out, const char* sig) {
     return out != nullptr;
 }
 
+fpm::menu::Link gMenu;
+constexpr const char* kMenuId = "fpmbedrock.main";
+
+std::string jq(std::string_view s) { return "\"" + std::string(s) + "\""; }
+std::string numText(float f) { return fpm::Settings::fmtNum(f); }
+std::string boolText(bool b) { return b ? "true" : "false"; }
+
+// Current values as the menu shows them. Taken under gLock.
+fpm::Settings snapshot() { std::lock_guard lock(gLock); return gCfg; }
+
+std::string itemOptions() {
+    std::string out = "[{\"value\":\"none\",\"label\":\"None\"}";
+    for (const char* item : fpm::kItemChoices)
+        out += std::string(",{\"value\":\"") + item + "\",\"label\":\"" + item + "\"}";
+    return out + "]";
+}
+
+std::string node(std::string_view key, std::string_view title, std::string_view description,
+                 std::string_view category, std::string_view type, std::string current,
+                 std::string def, std::string_view extra = {}) {
+    return "{\"id\":" + jq(key) + ",\"key\":" + jq(key) + ",\"title\":" + jq(title) +
+           ",\"description\":" + jq(description) + ",\"category\":" + jq(category) +
+           ",\"type\":" + jq(type) + ",\"default_value\":" + jq(def) +
+           ",\"current_value\":" + jq(current) + std::string(extra) + "}";
+}
+
+std::string sliderExtra(float lo, float hi) {
+    return ",\"min_value\":" + jq(numText(lo)) + ",\"max_value\":" + jq(numText(hi)) + ",\"step\":\"0.01\"";
+}
+
+// Mod Menu schema: categories, sliders, toggles and item dropdowns.
+std::string buildSchema(const fpm::Settings& c) {
+    const fpm::Settings d;
+    const std::string items = ",\"style\":\"dropdown\",\"options\":" + itemOptions();
+    std::string nodes;
+    auto add = [&](const std::string& n) { nodes += (nodes.empty() ? "" : ",") + n; };
+    add(node("camX", "Camera X (right)", "Moves the camera left or right. 0 = default.", "camera", "slider_float",
+             numText(c.x), numText(d.x), sliderExtra(-1.0f, 1.0f)));
+    add(node("camY", "Camera Y (height)", "Eye height. 1.62 = default, so the view does not move.", "camera",
+             "slider_float", numText(c.y), numText(d.y), sliderExtra(1.0f, 2.2f)));
+    add(node("camZ", "Camera Z (forward)", "Moves the camera forward or back. 0.25 = default.", "camera",
+             "slider_float", numText(c.z), numText(d.z), sliderExtra(-0.5f, 1.0f)));
+    add(node("handItems", "Vanilla Hands item",
+             "Holding this item shows vanilla hands and arms in first person. The FPM body stays on.", "items",
+             "choice", c.handItems.empty() ? "none" : c.handItems, "none", items));
+    add(node("disableItems", "Disable Mods item",
+             "Holding this item turns the whole FPM view off, as if the mod were disabled.", "items", "choice",
+             c.disableItems.empty() ? "none" : c.disableItems, "none", items));
+    add(node("noDither", "Disable mob dithering", "Stops mobs from fading out close to the camera.", "misc",
+             "toggle", boolText(c.noDither), boolText(d.noDither)));
+    add(node("enabled", "Enabled", "Turns the First Person Model view on or off.", "misc", "toggle",
+             boolText(c.enabled), boolText(d.enabled)));
+    return "{\"version\":2,\"default_category\":\"camera\",\"categories\":["
+           "{\"id\":\"camera\",\"title\":\"Camera\"},{\"id\":\"items\",\"title\":\"Items\"},"
+           "{\"id\":\"misc\",\"title\":\"Misc\"}],\"nodes\":[" + nodes + "]}";
+}
+
 void onConfig(std::string_view, std::string_view key, std::string_view value) {
-    std::lock_guard lock(gLock);
-    if (gCfg.set(key, value) && !gCfg.save(gCfgPath))
-        pl::log::Logger::getOrCreate("FPM").error("cannot save {}", gCfgPath);
+    bool changed = false;
+    {
+        std::lock_guard lock(gLock);
+        changed = gCfg.set(key, value);
+        if (changed && !gCfg.save(gCfgPath))
+            pl::log::Logger::getOrCreate("FPM").error("cannot save {}", gCfgPath);
+    }
+    if (changed) gMenu.setSchema(kMenuId, buildSchema(snapshot()));
 }
 void onToggle(std::string_view id, bool on) { onConfig(id, "enabled", on ? "true" : "false"); }
 
@@ -232,6 +278,7 @@ public:
             h.target = reinterpret_cast<void*>(pl::memory::resolveSignature(h.sig, kGame));
             if (!h.target) return fail(h.name); // all or nothing
         }
+        registerMenu(); // non-fatal: a missing menu never stops the hooks
         return true;
     }
     bool enable() {
@@ -243,7 +290,6 @@ public:
         return true;
     }
     bool disable() {
-        if (gMenuRegistered) pl::modmenu::unregisterModule(kModule);
         for (auto& h : gHooks)
             if (h.target && *h.original) {
                 pl::memory::unhook(h.target, h.detour);
@@ -251,29 +297,37 @@ public:
             }
         return true;
     }
-    bool unload() { return disable(); }
-    static constexpr const char* kModule = "fpmbedrock.main";
+    bool unload() { gMenu.disconnect(); return disable(); }
     pl::mod::NativeMod& mSelf = *pl::mod::NativeMod::current();
 
-    bool registerMenu() {
-        using Type = pl::modmenu::ConfigType;
-        fpm::Settings c;
-        { std::lock_guard lock(gLock); c = gCfg; }
-        const auto num = &fpm::Settings::fmtNum;
-        // "default" values are the saved ones, so reopening never shows stale numbers
-        const bool ok = pl::modmenu::ModuleBuilder(kModule, "First Person Model")
-            .modId(mSelf.getId())
-            .description("Item lists are edited in config/fpm.cfg. Names come from the FPM log line 'held item:'.")
-            .defaultEnabled(c.enabled)
-            .onToggle(onToggle)
-            .onConfigChanged(onConfig)
-            .config("camX", "Camera X (right)", Type::SliderFloat, num(c.x), "-1.00", "1.00")
-            .config("camY", "Camera Y (height)", Type::SliderFloat, num(c.y), "1.00", "2.20")
-            .config("camZ", "Camera Z (forward)", Type::SliderFloat, num(c.z), "-0.50", "1.00")
-            .config("noDither", "Disable mob dithering", Type::Toggle, c.noDither ? "true" : "false")
-            .registerModule();
-        if (!ok) return fail("modMenu");
-        return true;
+    void registerMenu() {
+        if (!gMenu.connect()) {
+            pl::log::Logger::getOrCreate("FPM").warn("mod menu not available; settings still come from fpm.cfg");
+            return;
+        }
+        const fpm::Settings c = snapshot();
+        fpm::menu::ModuleInfo info;
+        info.moduleId = kMenuId;
+        info.displayName = "First Person Model";
+        info.description = "Camera position, Vanilla Hands and Disable Mods items. Held-item options need item detection.";
+        info.modId = mSelf.getId();
+        info.defaultEnabled = c.enabled;
+        info.hideInHudEditor = true;
+        info.onToggle = onToggle;
+        info.onConfigChanged = onConfig;
+        using T = fpm::menu::ConfigType;
+        info.configs = {
+            {"camX", "Camera X (right)", T::SliderFloat, numText(c.x), "-1.00", "1.00", ""},
+            {"camY", "Camera Y (height)", T::SliderFloat, numText(c.y), "1.00", "2.20", ""},
+            {"camZ", "Camera Z (forward)", T::SliderFloat, numText(c.z), "-0.50", "1.00", ""},
+            {"handItems", "Vanilla Hands item", T::Radio, c.handItems.empty() ? "none" : c.handItems, "", "", ""},
+            {"disableItems", "Disable Mods item", T::Radio, c.disableItems.empty() ? "none" : c.disableItems, "", "", ""},
+            {"noDither", "Disable mob dithering", T::Toggle, boolText(c.noDither), "", "", ""},
+        };
+        if (!gMenu.registerModule(info, buildSchema(c))) {
+            gMenu.disconnect();
+            pl::log::Logger::getOrCreate("FPM").warn("mod menu registration failed; settings still come from fpm.cfg");
+        }
     }
     static bool fail(const char* what) {
         pl::log::Logger::getOrCreate("FPM").error("failed: {}", what);
@@ -281,6 +335,5 @@ public:
     }
 };
 FpmMod& getModInstance() { static FpmMod mod; return mod; }
-bool registerModMenuOnce() { return getModInstance().registerMenu(); }
 }
 PL_REGISTER_MOD(FpmMod, getModInstance())

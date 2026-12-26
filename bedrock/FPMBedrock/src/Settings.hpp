@@ -26,8 +26,8 @@ struct Settings {
         if (key == "camZ") return num(z, -0.5f, 1.0f);
         if (key == "enabled") { enabled = s == "true" || s == "1"; return true; }
         if (key == "noDither") { noDither = s == "true" || s == "1"; return true; }
-        if (key == "disableItems") { disableItems = s; return true; }
-        if (key == "handItems") { handItems = s; return true; }
+        if (key == "disableItems") { disableItems = s == "none" ? "" : s; return true; }
+        if (key == "handItems") { handItems = s == "none" ? "" : s; return true; }
         return false;
     }
     void load(const std::string& path) {
@@ -46,6 +46,12 @@ struct Settings {
     }
     static std::string fmtNum(float f) { char b[16]; std::snprintf(b, sizeof b, "%.2f", f); return b; }
 };
+
+// Items offered in the Mod Menu dropdowns. "none" (first) means no item.
+inline constexpr const char* kItemChoices[] = {
+    "torch", "lantern", "shield", "bow", "crossbow", "spyglass", "map", "clock", "compass",
+    "fishing_rod", "trident", "totem_of_undying", "firework_rocket", "ender_pearl",
+    "flint_and_steel", "bucket", "golden_apple"};
 
 // "ns:name" matches "ns:name"; "name" matches any namespace.
 inline bool listHas(std::string_view list, std::string_view item) {

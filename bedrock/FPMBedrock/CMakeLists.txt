@@ -11,7 +11,7 @@ FetchContent_Declare(preloader_android GIT_REPOSITORY https://github.com/LiteLDe
   GIT_TAG 0.2.2)
 FetchContent_MakeAvailable(preloader_android)
 
-add_library(FPMBedrock SHARED src/main.cpp)
+add_library(FPMBedrock SHARED src/main.cpp src/ModMenuLink.cpp)
 # pl/Gloss.h lives in preloader's src/ tree (not include/) in 0.2.2
 target_include_directories(FPMBedrock PRIVATE ${preloader_android_SOURCE_DIR}/src)
 target_compile_options(FPMBedrock PRIVATE -O2 -fvisibility=hidden)
