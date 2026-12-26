@@ -128,9 +128,25 @@ int hPerspective(const void* api) {
     gPerspective = v;
     return v;
 }
+// Mod Menu: registered LATE (not in enable(), which crashed the launcher). Once, after
+// ~900 player-model renders while a local player exists, so the menu host is up.
+constexpr bool kEnableModMenu = true;
+bool registerModMenuOnce();
+bool gMenuRegistered = false;
+std::atomic<bool> gMenuDone{false};
+std::atomic<unsigned> gMenuFrames{0};
+void maybeRegisterMenu(void* client) {
+    if (!kEnableModMenu || gMenuDone.load()) return;
+    if (gMenuFrames.fetch_add(1) < 900) return;
+    if (!localPlayer(client)) return;
+    gMenuDone = true;
+    gMenuRegistered = registerModMenuOnce();
+}
+
 bool hRenderModel(void* client) {
     gClient = client;
     bool v = oRenderModel(client);
+    maybeRegisterMenu(client);
     updateMode(client);
     if (!active(client)) return v;
     return tCrosshairDepth == 0; // false inside crosshair pass, so it still draws
@@ -224,13 +240,10 @@ public:
                 disable();
                 return fail(h.name);
             }
-        // Mod Menu is OFF: registering from enable() crashed the launcher (xCrash tombstone,
-        // pl::modmenu::registerModule -> invalid call). Settings still load from fpm.cfg.
-        if (kEnableModMenu) registerMenu();
         return true;
     }
     bool disable() {
-        if (kEnableModMenu) pl::modmenu::unregisterModule(kModule);
+        if (gMenuRegistered) pl::modmenu::unregisterModule(kModule);
         for (auto& h : gHooks)
             if (h.target && *h.original) {
                 pl::memory::unhook(h.target, h.detour);
@@ -239,12 +252,10 @@ public:
         return true;
     }
     bool unload() { return disable(); }
-private:
-    static constexpr bool kEnableModMenu = false; // see enable()
     static constexpr const char* kModule = "fpmbedrock.main";
     pl::mod::NativeMod& mSelf = *pl::mod::NativeMod::current();
 
-    void registerMenu() {
+    bool registerMenu() {
         using Type = pl::modmenu::ConfigType;
         fpm::Settings c;
         { std::lock_guard lock(gLock); c = gCfg; }
@@ -261,7 +272,8 @@ private:
             .config("camZ", "Camera Z (forward)", Type::SliderFloat, num(c.z), "-0.50", "1.00")
             .config("noDither", "Disable mob dithering", Type::Toggle, c.noDither ? "true" : "false")
             .registerModule();
-        if (!ok) fail("modMenu");
+        if (!ok) return fail("modMenu");
+        return true;
     }
     static bool fail(const char* what) {
         pl::log::Logger::getOrCreate("FPM").error("failed: {}", what);
@@ -269,5 +281,6 @@ private:
     }
 };
 FpmMod& getModInstance() { static FpmMod mod; return mod; }
+bool registerModMenuOnce() { return getModInstance().registerMenu(); }
 }
 PL_REGISTER_MOD(FpmMod, getModInstance())
