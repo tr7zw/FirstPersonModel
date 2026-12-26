@@ -66,7 +66,11 @@ bool active(void* client) {
 }
 
 // Once per frame: pick the mode from the held item.
+// Held-item lists are OFF: reading the held item crashed the game (no log) on 26.62.
+constexpr bool kEnableItemLists = false;
+
 void updateMode(void* client) {
+    if (!kEnableItemLists) { gMode = kBody; return; }
     int mode = kBody;
     std::string name;
     if (void* actor = localPlayer(client)) {
