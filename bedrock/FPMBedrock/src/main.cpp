@@ -1,5 +1,5 @@
 // Phase 1: local body visible in first person, head hidden.
-// Signatures/layout: MC 26.62 arm64, re-located from BetterViewBobbing 2.4.0
+// Signatures/layout: MC 1.26.45.1 arm64, taken from BetterViewBobbing 2.4.0
 // (TheRealBatu) and HeadHide (MIT).
 #include <atomic>
 #include <cstddef>
@@ -33,23 +33,11 @@ bool (*gActorFlag)(void*, int);
 void* localPlayer(void* client) {
     if (!client) return nullptr;
     auto vt = *reinterpret_cast<void***>(client);
-    return reinterpret_cast<void* (*)(void*)>(vt[0xF8 / 8])(client);
-}
-
-// Runtime check for offsets that static analysis could not confirm.
-void diag(void* client, void* actor) {
-    static std::atomic<unsigned> calls{0};
-    unsigned n = calls.fetch_add(1);
-    if (n % 2000 != 0 || n >= 40000) return;
-    pl::log::Logger::getOrCreate("FPM").info(
-        "diag client={} actor={} ui={} persp={} glide={}", client != nullptr, actor != nullptr,
-        actor ? headhide::actorIsUi(actor) : false, gPerspective.load(),
-        actor ? gActorFlag(static_cast<char*>(actor) + 8, 32) : false);
+    return reinterpret_cast<void* (*)(void*)>(vt[0x100 / 8])(client);
 }
 
 bool active(void* client) {
     void* actor = localPlayer(client);
-    diag(client, actor);
     if (!actor || headhide::actorIsUi(actor)) return false;
     fpm::State s{};
     s.firstPerson = gPerspective.load() == 0;
@@ -76,7 +64,7 @@ void hCrosshair(void* a, void* b, void* c, void* d, int e) {
     --tCrosshairDepth;
 }
 bool hHandObjects(void* screen, void* levelRenderer) {
-    if (screen && active(*reinterpret_cast<void**>(static_cast<char*>(screen) + 0x1A0)))
+    if (screen && active(*reinterpret_cast<void**>(static_cast<char*>(screen) + 0x170)))
         return false; // FPM default: vanilla hands OFF
     return oHandObjects(screen, levelRenderer);
 }
@@ -118,19 +106,19 @@ struct Entry { const char* name; const char* sig; void* detour; void** original;
 
 Entry gHooks[] = {
  {"perspective",
-  "FD 7B BF A9 FD 03 00 91 00 04 40 F9 08 00 40 F9 08 B5 42 F9 00 01 3F D6 08 00 40 F9 01 E5 41 F9 FD 7B C1 A8 20 00 1F D6",
+  "FD 7B BF A9 FD 03 00 91 00 04 40 F9 08 00 40 F9 08 B9 42 F9 00 01 3F D6 08 00 40 F9 01 E1 41 F9 FD 7B C1 A8 20 00 1F D6",
   (void*)hPerspective, (void**)&oPerspective, nullptr},
  {"renderPlayerModel",
-  "FF C3 01 D1 FD 7B 04 A9 F5 2B 00 F9 F4 4F 06 A9 FD 03 01 91 55 D0 3B D5 A8 16 40 F9 A8 83 1F F8 00 D4 40 F9 08 00 40 F9",
+  "FF C3 01 D1 FD 7B 04 A9 F5 2B 00 F9 F4 4F 06 A9 FD 03 01 91 55 D0 3B D5 A8 16 40 F9 A8 83 1F F8 00 C0 40 F9 08 00 40 F9",
   (void*)hRenderModel, (void**)&oRenderModel, nullptr},
  {"crosshair",
-  "E9 23 B9 6D FD 7B 01 A9 FC 6F 02 A9 FA 67 03 A9 F8 5F 04 A9 F6 57 05 A9 F4 4F 06 A9 FD 43 00 91 FF 43 12 D1 5C D0 3B D5 F4 03 00 AA",
+  "E9 23 B9 6D FD 7B 01 A9 FC 6F 02 A9 FA 67 03 A9 F8 5F 04 A9 F6 57 05 A9 F4 4F 06 A9 FD 43 00 91 FF 43 12 D1 5C D0 3B D5",
   (void*)hCrosshair, (void**)&oCrosshair, nullptr},
  {"firstPersonObjects",
-  "FF 83 01 D1 FD 7B 03 A9 F5 23 00 F9 F4 4F 05 A9 FD C3 00 91 55 D0 3B D5 F3 03 00 AA A8 16 40 F9 A8 83 1F F8 08 C8 40 F9",
+  "FF 83 01 D1 FD 7B 03 A9 F5 23 00 F9 F4 4F 05 A9 FD C3 00 91 55 D0 3B D5 F3 03 00 AA A8 16 40 F9 A8 83 1F F8 08 B0 40 F9",
   (void*)hHandObjects, (void**)&oHandObjects, nullptr},
  {"getBoneOrientations",
-  "FD 7B BF A9 FD 03 00 91 09 70 41 F9 69 06 00 B4 20 01 67 9E 28 7C 40 93 00 58 20 0E 00 38 30 2E 0C 00 26 1E 9F 05 00 F1",
+  "FD 7B BF A9 FD 03 00 91 09 70 41 F9 69 06 00 B4 20 01 67 9E 28 7C 40 93",
   (void*)hBones, (void**)&oBones, nullptr},
 };
 constexpr const char* kActorFlagSig = "09 04 40 F9 6A DE 84 52 8A CE B8 72 2B A1 43 A9";
