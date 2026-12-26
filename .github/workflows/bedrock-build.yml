@@ -20,12 +20,30 @@ jobs:
           ndk-version: r27c
           local-cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - run: |
+      - name: Configure and build
+        shell: bash
+        run: |
+          set -o pipefail
           echo "NDK: ${{ steps.ndk.outputs.ndk-path }}"
+          cmake --version
           cmake -S . -B build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target FPMBedrock
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release 2>&1 | tee /tmp/cfg.log
+          cmake --build build --target FPMBedrock 2>&1 | tee /tmp/build.log
           mkdir out && cp build/libFPMBedrock.so manifest.json LICENSE out/
+      - name: Diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Failure diagnostics"
+            echo '```'
+            echo "cmake: $(cmake --version | head -1)"
+            echo "--- configure tail ---"; tail -80 /tmp/cfg.log 2>/dev/null
+            echo "--- build tail ---"; tail -80 /tmp/build.log 2>/dev/null
+            echo "--- CMakeError.log ---"; tail -60 build/CMakeFiles/CMakeError.log 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: FPMBedrock, path: bedrock/FPMBedrock/out }
