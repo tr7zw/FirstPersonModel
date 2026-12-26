@@ -8,19 +8,16 @@ Client-only native mod. Target: MC Bedrock 26.62 arm64, LeviLauncher.
 Install: mods/FPMBedrock/{manifest.json, libFPMBedrock.so}
 Disable BetterViewBobbing while testing (same functions are hooked).
 
+## Mod Menu
+- Camera X/Y/Z: right, eye height (1.62 = vanilla), forward (0.25 = FPM).
+- Items: comma separated, e.g. `torch, ns:glock`. Read names from the log line `held item:`.
+- Saved to <mod config dir>/fpm.cfg.
+
 ## Device test
-1. Body visible, head/helmet hidden in first person.
-2. Crosshair visible; third person and paper doll keep their head.
-3. Gliding returns to vanilla view.
-
-## Bone log
-    adb logcat | grep FPM
-Stand for a while, then sneak, and send the log. (Or use the launcher's log viewer.)
-
-## Not done
-- Body pull-back offset (values in src/Logic.hpp; bone position field unverified)
-- Sleeping / riptide / swim transition / spyglass checks
-- Vanilla hands modes, dynamic hands, config menu
+1. Change Y, close and reopen the menu, restart the game: value and view must stay the same.
+2. Hold a listed item: mod off / vanilla hands.
+3. Dithering: body stays solid with the video option left on.
+4. Sleeping, gliding, third person, inventory paper doll.
 
 ## Credits
 First Person Model (tr7zw, MIT), HeadHide (MIT), signatures from BetterViewBobbing (TheRealBatu).
