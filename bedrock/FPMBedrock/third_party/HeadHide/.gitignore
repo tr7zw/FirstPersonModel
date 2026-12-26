@@ -1,0 +1,7 @@
+.xmake/
+build/
+.cache/
+.idea/
+.vscode/
+*.so
+*.levipack
